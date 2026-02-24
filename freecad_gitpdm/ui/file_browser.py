@@ -338,16 +338,47 @@ class FileBrowserHandler:
                 return
 
             preview_dir = mapper.to_preview_dir_rel(rel)
-            # Extract part name from source path for consistent naming
-            from pathlib import Path
+            rel_posix = Path(rel).as_posix()
+            rel_parent = Path(rel_posix).parent.as_posix()
+            part_name = Path(rel_posix).stem
 
-            part_name = Path(rel).stem
-            png_rel = preview_dir + f"{part_name}.png"
-            abs_png = core_paths.safe_join_repo(
-                self._parent._current_repo_root, png_rel
+            # Support current and legacy layouts:
+            # - previews/<rel_dir>/<part>/<part>.png          (current)
+            # - previews/<rel_dir>/<part>/preview.png         (legacy-in-part-dir)
+            # - previews/<rel_dir>/<part>.png                 (legacy-flat)
+            # - previews/<rel_dir>/preview.png                (legacy-flat-fixed-name)
+            # - previews/<part>.png / previews/preview.png    (very old flat root)
+            candidate_png_rels = [
+                preview_dir + f"{part_name}.png",
+                preview_dir + "preview.png",
+            ]
+            if rel_parent and rel_parent != ".":
+                candidate_png_rels.extend(
+                    [
+                        f"previews/{rel_parent}/{part_name}.png",
+                        f"previews/{rel_parent}/preview.png",
+                    ]
+                )
+            candidate_png_rels.extend(
+                [
+                    f"previews/{part_name}.png",
+                    "previews/preview.png",
+                ]
             )
-            if not abs_png or not abs_png.exists():
-                self._parent.repo_preview_label.setText("No preview found")
+
+            abs_png = None
+            for png_rel in candidate_png_rels:
+                candidate = core_paths.safe_join_repo(
+                    self._parent._current_repo_root, png_rel
+                )
+                if candidate and candidate.exists():
+                    abs_png = candidate
+                    break
+
+            if not abs_png:
+                self._parent.repo_preview_label.setText(
+                    "No preview found (generate it from Export/Publish)"
+                )
                 self._parent.repo_preview_label.setPixmap(QtGui.QPixmap())
                 return
 

@@ -2120,8 +2120,24 @@ class GitPDMDockWidget(QtWidgets.QDockWidget):
         # Stage outputs if enabled
         if self.stage_previews_checkbox.isChecked() and result.rel_dir:
             git_cmd = self._git_client._get_git_command()
-            png_rel = result.rel_dir + "preview.png"
-            json_rel = result.rel_dir + "preview.json"
+            png_rel = (
+                core_paths.to_repo_rel(str(result.png_path), self._current_repo_root)
+                if result.png_path
+                else None
+            )
+            json_rel = (
+                core_paths.to_repo_rel(str(result.json_path), self._current_repo_root)
+                if result.json_path
+                else None
+            )
+            if not png_rel or not json_rel:
+                self._show_status_message(
+                    "Previews generated (staging skipped: files not found)",
+                    is_error=True,
+                )
+                self._refresh_status_views(self._current_repo_root)
+                QtCore.QTimer.singleShot(2000, self._clear_status_message)
+                return
             args = [
                 git_cmd,
                 "-C",
